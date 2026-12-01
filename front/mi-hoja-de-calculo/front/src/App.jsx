@@ -10,7 +10,11 @@ const NOMBRES_MES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
-const MES_INICIAL = { anio: 2026, mes: 9 }; // octubre
+// Mes en el que estamos ahora mismo, segun el reloj del dispositivo
+const mesActual = () => {
+  const hoy = new Date();
+  return { anio: hoy.getFullYear(), mes: hoy.getMonth() };
+};
 
 // Solo permite numeros (enteros o decimales con un unico separador)
 const soloNumeros = (texto) => {
@@ -49,18 +53,39 @@ function obtenerSemanas({ anio, mes }) {
   );
 }
 
-// Cuando termina el mes en curso, la hoja pasa sola al mes siguiente (reseteada)
-const mesSiguiente = (p) => {
-  if (new Date() < new Date(p.anio, p.mes + 1, 1)) return p;
-  return p.mes === 11 ? { anio: p.anio + 1, mes: 0 } : { anio: p.anio, mes: p.mes + 1 };
-};
-
+// Al pasar la medianoche del ultimo dia del mes, la hoja pasa sola al mes nuevo
 function usePeriodo() {
-  const [periodo, setPeriodo] = useState(() => mesSiguiente(MES_INICIAL));
+  const [periodo, setPeriodo] = useState(mesActual);
 
   useEffect(() => {
-    const id = setInterval(() => setPeriodo(mesSiguiente), 30000);
-    return () => clearInterval(id);
+    let id;
+
+    const revisar = () => {
+      const ahora = mesActual();
+      setPeriodo((prev) =>
+        prev.anio === ahora.anio && prev.mes === ahora.mes ? prev : ahora
+      );
+    };
+
+    // Se programa justo para el 00:00:00 del dia 1 de cada mes
+    const programar = () => {
+      clearTimeout(id);
+      const ahora = new Date();
+      const proximo = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1, 0, 0, 0, 0);
+      revisar();
+      id = setTimeout(programar, proximo - ahora + 1000);
+    };
+
+    programar();
+    // Por si el navegador suspende los temporizadores en segundo plano
+    document.addEventListener('visibilitychange', revisar);
+    window.addEventListener('focus', revisar);
+
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('visibilitychange', revisar);
+      window.removeEventListener('focus', revisar);
+    };
   }, []);
 
   return periodo;
